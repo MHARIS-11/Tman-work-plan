@@ -16216,16 +16216,19 @@
       const summaryW = 580 * scale;
       const valueW = 160 * scale;
       const sx = x0;
-      const reportLaborBase = monthlyCycle ? s.availableLaborBudget : s.laborValue;
+      const reportLaborBase = s.laborValue;
       const reportRatio = monthlyCycle
-        ? (reportLaborBase ? s.total / reportLaborBase : 0)
+        ? (reportLaborBase ? s.effectiveTotal / reportLaborBase : 0)
         : (s.laborValue ? s.effectiveTotal / s.laborValue : 0);
       const summary = [
         ["มูลค่าค่าแรง", money(reportLaborBase, 0), "#d9e6f7"],
         ["ค่าแรงสะสม ณ.ปัจจุบัน (A)", money(s.laborActual, 0), "#fff0a8"],
         ["ค่าเครื่องจักรสะสม ณ.ปัจจุบัน (B)", money(s.machineActual, 0), "#b790dc"],
-        ["(A) + (B)", money(s.total, 0), "#ff9f9f"]
+        ["(A) + (B) = (C)", money(s.total, 0), "#ff9f9f"]
       ];
+      if (monthlyCycle) {
+        summary.push(["C + ค่าใช้จ่ายสะสมจากเดือนก่อนหน้า", money(s.effectiveTotal, 0), "#d9e6f7"]);
+      }
       if (isContinuationPlan() && !monthlyCycle) {
         summary.push([
           `ค่าใช้จ่ายสะสมจากแผนก่อนหน้า (แผนเบิกงวดครั้งที่ ${claimGroupNo()})`,
