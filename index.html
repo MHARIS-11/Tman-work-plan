@@ -6573,8 +6573,25 @@
         aliases: [
           { id: "3.1", username: "guplume", password: "paranut7645" }
         ]
+      },
+      {
+        id: "4",
+        firebase: {
+          username: "tmcjame@gmail.com",
+          password: "Tmc0983908226"
+        },
+        aliases: [
+          { id: "4.1", username: "jame", password: "4" }
+        ]
       }
     ];
+
+    function temporaryAliasUsernameForEmail(email) {
+      const normalizedEmail = String(email || "").trim().toLowerCase();
+      return TEMPORARY_ALIAS_LOGIN_ACCOUNTS.find((account) => (
+        account.firebase.username.toLowerCase() === normalizedEmail
+      ))?.aliases?.[0]?.username || normalizedEmail.split("@")[0] || "Firebase";
+    }
 
     function resolveTemporaryAliasLogin(username, password) {
       const normalizedUsername = String(username || "").trim().toLowerCase();
@@ -12388,7 +12405,7 @@
       const statusClass = hasError ? "red" : (!hasLogin || syncBusy || dirty ? "amber" : "");
       const statusPill = hasLogin ? (hasError ? "ต้องตรวจสอบ" : dirty ? "รอส่งข้อมูล" : "เชื่อมต่อแล้ว") : "ยังไม่เชื่อมต่อ";
       const accountEmail = firebaseAuthState?.email || sync.authEmail || "";
-      const accountName = accountEmail ? accountEmail.split("@")[0] : "Firebase";
+      const accountName = temporaryAliasUsernameForEmail(accountEmail);
       const avatar = (accountName.charAt(0) || "F").toUpperCase();
 
       const accountPanel = hasLogin ? `
@@ -12486,9 +12503,6 @@
               <div class="sync-v2-device-grid">
                 <label><span>ชื่ออุปกรณ์</span><input data-sync-field="deviceName" value="${esc(sync.deviceName)}" placeholder="notebook, phone, tablet"></label>
                 <label><span>Device ID</span><input value="${esc(sync.deviceId)}" readonly></label>
-                <label class="wide"><span>Firebase Database URL</span><input data-sync-field="databaseUrl" value="${esc(sync.databaseUrl)}" placeholder="https://...firebaseio.com"></label>
-                <label><span>Workspace Code</span><input data-sync-field="workspaceCode" value="${esc(sync.workspaceCode)}" placeholder="tman-main"></label>
-                <label><span>User UID</span><input value="${esc(firebaseAuthState?.uid || "-")}" readonly></label>
               </div>
               <div class="sync-v2-backup-row">
                 <svg aria-hidden="true"><use href="#icon-database"></use></svg>
