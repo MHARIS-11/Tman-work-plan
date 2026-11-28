@@ -1209,6 +1209,33 @@
       border-radius: var(--radius);
       background: var(--bg);
     }
+    .plan-shell {
+      padding-bottom: 26px;
+    }
+    .plan-horizontal-scroll {
+      position: fixed;
+      left: calc(var(--nav-width) + 18px);
+      right: 18px;
+      bottom: 8px;
+      z-index: 24;
+      height: 18px;
+      overflow-x: auto;
+      overflow-y: hidden;
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      background: var(--surface);
+      scrollbar-gutter: stable;
+      transition: left 180ms ease;
+    }
+    .app.sidebar-collapsed .plan-horizontal-scroll {
+      left: calc(var(--nav-collapsed-width) + 18px);
+    }
+    .plan-horizontal-scroll.is-hidden {
+      display: none;
+    }
+    .plan-horizontal-scroll-spacer {
+      height: 1px;
+    }
     .work-table {
       min-width: 3890px;
       border-collapse: separate;
@@ -3922,6 +3949,295 @@
       font-size: 12px;
       font-weight: 700;
     }
+    .sync-v2 {
+      max-width: 940px;
+      margin: 0 auto;
+      padding: 14px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: var(--surface);
+    }
+    .sync-v2-status-card {
+      padding: 18px;
+      border-radius: 6px;
+      background: #0c2742;
+      color: #fff;
+    }
+    .sync-v2-status-head,
+    .sync-v2-account,
+    .sync-v2-setting-row,
+    .sync-v2-details summary,
+    .sync-v2-backup-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .sync-v2-status-head {
+      margin-bottom: 16px;
+      color: #c7d4e2;
+      font-size: 13px;
+    }
+    .sync-v2-status-pill {
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(30, 205, 119, 0.16);
+      color: #67e2a4;
+      font-size: 11px;
+      font-weight: 800;
+    }
+    .sync-v2-status-pill.amber {
+      background: rgba(255, 181, 71, 0.18);
+      color: #ffd18b;
+    }
+    .sync-v2-status-pill.red {
+      background: rgba(255, 100, 100, 0.16);
+      color: #ffaaaa;
+    }
+    .sync-v2-status-main {
+      display: grid;
+      grid-template-columns: 68px minmax(0, 1fr);
+      gap: 16px;
+      align-items: center;
+    }
+    .sync-v2-cloud-icon {
+      display: grid;
+      place-items: center;
+      width: 64px;
+      height: 64px;
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.06);
+    }
+    .sync-v2-cloud-icon svg {
+      width: 34px;
+      height: 34px;
+      color: #ffad32;
+    }
+    .sync-v2-cloud-icon svg,
+    .sync-v2-action svg,
+    .sync-v2-details summary svg,
+    .sync-v2-backup-row svg {
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    .sync-v2-status-copy h2 {
+      margin: 0 0 3px;
+      color: #fff;
+      font-size: 20px;
+    }
+    .sync-v2-status-copy p {
+      margin: 2px 0;
+      color: #c7d4e2;
+      font-size: 13px;
+    }
+    .sync-v2-status-copy strong {
+      display: block;
+      margin-top: 5px;
+      color: #fff;
+      font-size: 13px;
+    }
+    .sync-v2-metrics {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 1px solid rgba(255, 255, 255, 0.18);
+    }
+    .sync-v2-metric span {
+      display: block;
+      margin-bottom: 5px;
+      color: #aebfd0;
+      font-size: 12px;
+    }
+    .sync-v2-metric strong {
+      display: block;
+      overflow-wrap: anywhere;
+      color: #fff;
+      font-size: 15px;
+    }
+    .sync-v2-setting-row {
+      padding: 14px 0;
+      border-bottom: 1px solid var(--line);
+    }
+    .sync-v2-setting-row h3,
+    .sync-v2-section-title,
+    .sync-v2-account h3,
+    .sync-v2-details h3 {
+      margin: 0;
+      font-size: 14px;
+    }
+    .sync-v2-setting-row p,
+    .sync-v2-account p,
+    .sync-v2-details p {
+      margin: 3px 0 0;
+      color: var(--muted);
+      font-size: 12px;
+    }
+    .sync-v2-switch {
+      position: relative;
+      display: inline-flex;
+      flex: 0 0 auto;
+      width: 40px;
+      height: 22px;
+    }
+    .sync-v2-switch input {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      opacity: 0;
+    }
+    .sync-v2-switch span {
+      width: 100%;
+      border-radius: 999px;
+      background: #9ba9b6;
+      transition: background 160ms ease;
+    }
+    .sync-v2-switch span::after {
+      content: "";
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #fff;
+      transition: transform 160ms ease;
+    }
+    .sync-v2-switch input:checked + span {
+      background: #164b76;
+    }
+    .sync-v2-switch input:checked + span::after {
+      transform: translateX(18px);
+    }
+    .sync-v2-switch input:focus-visible + span {
+      outline: 3px solid var(--focus);
+      outline-offset: 2px;
+    }
+    .sync-v2-section-title {
+      padding: 16px 0 10px;
+    }
+    .sync-v2-actions {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--line);
+    }
+    .sync-v2-action {
+      display: grid;
+      justify-items: center;
+      gap: 6px;
+      min-height: 94px;
+      padding: 12px 10px;
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      background: var(--surface);
+      color: var(--ink);
+      text-align: center;
+    }
+    .sync-v2-action svg {
+      width: 24px;
+      height: 24px;
+      color: #356f9f;
+    }
+    .sync-v2-action strong {
+      font-size: 13px;
+    }
+    .sync-v2-action span {
+      color: var(--muted);
+      font-size: 11px;
+    }
+    .sync-v2-account {
+      padding: 16px 0;
+      border-bottom: 1px solid var(--line);
+    }
+    .sync-v2-account-main {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+    .sync-v2-avatar {
+      display: grid;
+      place-items: center;
+      flex: 0 0 auto;
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      background: #eaf0f5;
+      color: #18334c;
+      font-weight: 800;
+    }
+    .sync-v2-account-copy {
+      min-width: 0;
+    }
+    .sync-v2-account-copy p {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .sync-v2-auth-form {
+      display: grid;
+      grid-template-columns: minmax(180px, 1fr) minmax(180px, 1fr) auto;
+      gap: 8px;
+      width: 100%;
+    }
+    .sync-v2-details {
+      border-bottom: 1px solid var(--line);
+    }
+    .sync-v2-details summary {
+      padding: 16px 0;
+      cursor: pointer;
+      list-style: none;
+    }
+    .sync-v2-details summary::-webkit-details-marker {
+      display: none;
+    }
+    .sync-v2-details summary svg {
+      width: 18px;
+      height: 18px;
+    }
+    .sync-v2-details-title {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+    .sync-v2-details > .sync-v2-details-body {
+      padding: 0 0 16px 27px;
+    }
+    .sync-v2-details[open] .sync-v2-details-chevron {
+      transform: rotate(90deg);
+    }
+    .sync-v2-details-chevron {
+      transition: transform 160ms ease;
+    }
+    .sync-v2-device-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .sync-v2-device-grid .wide {
+      grid-column: 1 / -1;
+    }
+    .sync-v2-backup-row {
+      margin-top: 14px;
+      padding-top: 14px;
+      border-top: 1px solid var(--line);
+      justify-content: flex-start;
+    }
+    .sync-v2-backup-row svg {
+      width: 21px;
+      height: 21px;
+      color: var(--green);
+    }
+    .sync-v2-error {
+      margin-top: 12px;
+    }
     .toast {
       position: fixed;
       right: 16px;
@@ -4068,6 +4384,11 @@
         align-items: flex-start;
       }
       .plan-grid { max-height: calc(100vh - 260px); }
+      .plan-horizontal-scroll {
+        left: 12px;
+        right: 12px;
+        bottom: 8px;
+      }
       .work-table { min-width: 3810px; }
       .work-table .sticky {
         position: static;
@@ -4089,6 +4410,17 @@
         height: 18px;
         right: -7px;
         bottom: -7px;
+      }
+      .sync-v2 {
+        padding: 10px;
+      }
+      .sync-v2-actions,
+      .sync-v2-auth-form,
+      .sync-v2-device-grid {
+        grid-template-columns: 1fr;
+      }
+      .sync-v2-device-grid .wide {
+        grid-column: auto;
       }
     }
     @media (max-width: 560px) {
@@ -5886,6 +6218,7 @@
       ["sync", "ซิงค์ข้อมูล"],
       ["backup", "สำรองข้อมูล"]
     ];
+    const HIDDEN_NAV_TABS = new Set(["claims", "prep"]);
     const PREP_CATEGORIES = [
       "Design",
       "Coordination",
@@ -8879,10 +9212,11 @@
     function renderNav() {
       const desktop = $("#desktopNav");
       const mobile = $("#mobileNav");
-      const primary = tabs.filter(([id]) => !["sync", "backup"].includes(id));
-      const utility = tabs.filter(([id]) => ["sync", "backup"].includes(id));
+      const visibleTabs = tabs.filter(([id]) => !HIDDEN_NAV_TABS.has(id));
+      const primary = visibleTabs.filter(([id]) => !["sync", "backup"].includes(id));
+      const utility = visibleTabs.filter(([id]) => ["sync", "backup"].includes(id));
       desktop.innerHTML = `${renderNavSection(primary)}<div class="nav-divider"></div>${renderNavSection(utility)}`;
-      mobile.innerHTML = tabs.map(([id, label]) => `<option value="${id}" ${activeTab === id ? "selected" : ""}>${label}</option>`).join("");
+      mobile.innerHTML = visibleTabs.map(([id, label]) => `<option value="${id}" ${activeTab === id ? "selected" : ""}>${label}</option>`).join("");
       applySidebarState();
       $("#pageTitle").textContent = tabs.find(([id]) => id === activeTab)?.[1] || "TMAN WorkPlan";
       if (activeTab === "prep") {
@@ -9683,8 +10017,12 @@
           </div>
           ${renderWorkPlanPanel()}
           <div class="plan-grid">${buildPlanTable(view, dates)}</div>
+          <div class="plan-horizontal-scroll is-hidden" id="planHorizontalScroll" aria-label="เลื่อนตารางแผนงวดงานซ้ายขวา" tabindex="0">
+            <div class="plan-horizontal-scroll-spacer"></div>
+          </div>
         </div>
       `;
+      setupPlanHorizontalScrollbar();
     }
 
     function renderQuickEntry(view) {
@@ -11923,7 +12261,7 @@
       }
     }
 
-    function renderSync() {
+    function renderSyncV1() {
       const el = $("#tab-sync");
       const sync = normalizeSyncSettings(state.sync);
       state.sync = sync;
@@ -12025,6 +12363,152 @@
           </div>
         </div>
       `;
+    }
+
+    function renderSyncV2() {
+      const el = $("#tab-sync");
+      const sync = normalizeSyncSettings(state.sync);
+      state.sync = sync;
+      const hasLogin = authReady();
+      const ready = Boolean(sync.databaseUrl && sync.workspaceCode && hasLogin);
+      const disabled = ready && !syncBusy ? "" : "disabled";
+      const busyAttr = syncBusy ? "disabled" : "";
+      const hasError = Boolean(sync.error) || sync.status.includes("ผิดพลาด") || sync.status.includes("ออกจากระบบ");
+      const dirty = hasLocalDirty();
+      const deviceSyncStatus = dirty ? "มีข้อมูลรอส่งขึ้น Cloud" : "พร้อมรับ Cloud";
+      const statusTitle = !hasLogin
+        ? "ยังไม่ได้เข้าสู่ระบบ"
+        : syncBusy
+          ? "กำลังซิงค์ข้อมูล"
+          : hasError
+            ? "ซิงค์ข้อมูลไม่สำเร็จ"
+            : dirty
+              ? "มีข้อมูลรอส่งขึ้น Cloud"
+              : "ซิงค์ข้อมูลสำเร็จ";
+      const statusClass = hasError ? "red" : (!hasLogin || syncBusy || dirty ? "amber" : "");
+      const statusPill = hasLogin ? (hasError ? "ต้องตรวจสอบ" : dirty ? "รอส่งข้อมูล" : "เชื่อมต่อแล้ว") : "ยังไม่เชื่อมต่อ";
+      const accountEmail = firebaseAuthState?.email || sync.authEmail || "";
+      const accountName = accountEmail ? accountEmail.split("@")[0] : "Firebase";
+      const avatar = (accountName.charAt(0) || "F").toUpperCase();
+
+      const accountPanel = hasLogin ? `
+        <div class="sync-v2-account">
+          <div class="sync-v2-account-main">
+            <span class="sync-v2-avatar" aria-hidden="true">${esc(avatar)}</span>
+            <div class="sync-v2-account-copy">
+              <h3>บัญชี ${esc(accountName)}</h3>
+              <p>${esc(accountEmail || "-")}</p>
+            </div>
+          </div>
+          <div class="inline-list">
+            <span class="pill green">เข้าสู่ระบบแล้ว</span>
+            <button class="danger" data-action="auth-logout" ${busyAttr}>ออกจากระบบ</button>
+          </div>
+        </div>
+      ` : `
+        <div class="sync-v2-account">
+          <form class="sync-v2-auth-form" onsubmit="return false">
+            <label><span>Email</span><input id="syncEmail" type="email" autocomplete="username" value="${esc(sync.authEmail)}" placeholder="you@example.com"></label>
+            <label><span>Password</span><input id="syncPassword" type="password" autocomplete="current-password" placeholder="Firebase password"></label>
+            <button class="primary" data-action="auth-login" ${busyAttr}>เข้าสู่ระบบ</button>
+          </form>
+        </div>
+      `;
+
+      el.innerHTML = `
+        <div class="sync-v2">
+          <section class="sync-v2-status-card" aria-labelledby="syncV2StatusTitle">
+            <div class="sync-v2-status-head">
+              <span>สถานะ Cloud Sync</span>
+              <span class="sync-v2-status-pill ${statusClass}">${esc(statusPill)}</span>
+            </div>
+            <div class="sync-v2-status-main">
+              <div class="sync-v2-cloud-icon" aria-hidden="true">
+                <svg><use href="#icon-cloud"></use></svg>
+              </div>
+              <div class="sync-v2-status-copy">
+                <h2 id="syncV2StatusTitle">${esc(statusTitle)}</h2>
+                <p>สถานะเครื่องนี้: ${esc(deviceSyncStatus)}</p>
+                <p>Cloud อัปเดตล่าสุด</p>
+                <strong>${esc(syncLabel(sync.lastCloudUpdatedAt || sync.lastSyncedAt))}</strong>
+              </div>
+            </div>
+            <div class="sync-v2-metrics">
+              <div class="sync-v2-metric"><span>Workspace</span><strong>${esc(sync.workspaceCode || "-")}</strong></div>
+              <div class="sync-v2-metric"><span>Revision เครื่องนี้</span><strong>${money(sync.lastRevision, 0)}</strong></div>
+            </div>
+          </section>
+
+          <div class="sync-v2-setting-row">
+            <div>
+              <h3>ซิงค์ข้อมูลอัตโนมัติ</h3>
+              <p>ตรวจสอบข้อมูล Cloud เป็นระยะ</p>
+            </div>
+            <label class="sync-v2-switch" title="เปิดหรือปิด Auto Sync">
+              <input type="checkbox" role="switch" aria-label="ซิงค์ข้อมูลอัตโนมัติ" data-sync-toggle="autoSync" ${sync.autoSync ? "checked" : ""} ${hasLogin ? "" : "disabled"}>
+              <span aria-hidden="true"></span>
+            </label>
+          </div>
+
+          <h3 class="sync-v2-section-title">จัดการข้อมูลด้วยตนเอง</h3>
+          <div class="sync-v2-actions">
+            <button class="sync-v2-action" data-action="sync-check" ${disabled}>
+              <svg aria-hidden="true"><use href="#icon-sync"></use></svg>
+              <strong>ตรวจสอบ Cloud</strong>
+              <span>ตรวจสอบข้อมูลล่าสุด</span>
+            </button>
+            <button class="sync-v2-action" data-action="sync-push" ${disabled}>
+              <svg aria-hidden="true"><use href="#icon-cloud"></use></svg>
+              <strong>ส่งข้อมูลขึ้น Cloud</strong>
+              <span>อัปโหลดข้อมูลเครื่องนี้</span>
+            </button>
+            <button class="sync-v2-action" data-action="sync-pull" ${disabled}>
+              <svg aria-hidden="true"><use href="#icon-backup"></use></svg>
+              <strong>ดึงข้อมูลจาก Cloud</strong>
+              <span>ดาวน์โหลดข้อมูลกลาง</span>
+            </button>
+          </div>
+
+          ${accountPanel}
+
+          <details class="sync-v2-details" open>
+            <summary>
+              <div class="sync-v2-details-title">
+                <svg aria-hidden="true"><use href="#icon-mobile"></use></svg>
+                <div>
+                  <h3>ข้อมูลอุปกรณ์และการสำรองข้อมูล</h3>
+                  <p>ชื่อเครื่อง · Device ID · สำรองข้อมูลล่าสุด</p>
+                </div>
+              </div>
+              <svg class="sync-v2-details-chevron" aria-hidden="true"><use href="#icon-chevron"></use></svg>
+            </summary>
+            <div class="sync-v2-details-body">
+              <div class="sync-v2-device-grid">
+                <label><span>ชื่ออุปกรณ์</span><input data-sync-field="deviceName" value="${esc(sync.deviceName)}" placeholder="notebook, phone, tablet"></label>
+                <label><span>Device ID</span><input value="${esc(sync.deviceId)}" readonly></label>
+                <label class="wide"><span>Firebase Database URL</span><input data-sync-field="databaseUrl" value="${esc(sync.databaseUrl)}" placeholder="https://...firebaseio.com"></label>
+                <label><span>Workspace Code</span><input data-sync-field="workspaceCode" value="${esc(sync.workspaceCode)}" placeholder="tman-main"></label>
+                <label><span>User UID</span><input value="${esc(firebaseAuthState?.uid || "-")}" readonly></label>
+              </div>
+              <div class="sync-v2-backup-row">
+                <svg aria-hidden="true"><use href="#icon-database"></use></svg>
+                <div>
+                  <h3>สำรองข้อมูลก่อนดึง Cloud ล่าสุด</h3>
+                  <p>${esc(latestSyncBackupLabel())}</p>
+                </div>
+              </div>
+              <div class="sync-help" style="margin-top:14px">
+                ครั้งแรกให้เครื่องที่มีข้อมูลล่าสุดส่งข้อมูลขึ้น Cloud ก่อน จากนั้นเครื่องอื่นจึงดึงข้อมูลจาก Cloud แล้วเปิด Auto Sync
+              </div>
+              ${sync.error ? `<div class="error sync-v2-error">${esc(sync.error)}</div>` : ""}
+            </div>
+          </details>
+        </div>
+      `;
+    }
+
+    function renderSync() {
+      return renderSyncV2();
     }
 
     function setMachineCellAmount(building, machineId, date, amount) {
@@ -12523,6 +13007,43 @@
       return grid ? { left: grid.scrollLeft, top: grid.scrollTop } : null;
     }
 
+    function setupPlanHorizontalScrollbar() {
+      const grid = $("#tab-plan .plan-grid");
+      const rail = $("#planHorizontalScroll");
+      const spacer = rail?.querySelector(".plan-horizontal-scroll-spacer");
+      if (!grid || !rail || !spacer) return;
+
+      let syncing = false;
+      const updateSize = () => {
+        spacer.style.width = `${grid.scrollWidth}px`;
+        rail.classList.toggle("is-hidden", grid.scrollWidth <= grid.clientWidth + 1);
+        rail.scrollLeft = grid.scrollLeft;
+      };
+      grid.addEventListener("scroll", () => {
+        if (syncing) return;
+        syncing = true;
+        rail.scrollLeft = grid.scrollLeft;
+        syncing = false;
+      }, { passive: true });
+      rail.addEventListener("scroll", () => {
+        if (syncing) return;
+        syncing = true;
+        grid.scrollLeft = rail.scrollLeft;
+        syncing = false;
+      }, { passive: true });
+      requestAnimationFrame(updateSize);
+    }
+
+    function updatePlanHorizontalScrollbar() {
+      const grid = $("#tab-plan .plan-grid");
+      const rail = $("#planHorizontalScroll");
+      const spacer = rail?.querySelector(".plan-horizontal-scroll-spacer");
+      if (!grid || !rail || !spacer) return;
+      spacer.style.width = `${grid.scrollWidth}px`;
+      rail.classList.toggle("is-hidden", grid.scrollWidth <= grid.clientWidth + 1);
+      rail.scrollLeft = grid.scrollLeft;
+    }
+
     function restorePlanGridScroll(scroll) {
       if (!scroll) return;
       requestAnimationFrame(() => {
@@ -12530,6 +13051,7 @@
         if (!grid) return;
         grid.scrollLeft = scroll.left;
         grid.scrollTop = scroll.top;
+        updatePlanHorizontalScrollbar();
         applySelectedCellHighlight();
       });
     }
@@ -16339,6 +16861,7 @@
     window.addEventListener("scroll", positionAttendanceCommentPopover, true);
     window.addEventListener("resize", positionInboundDatePicker);
     window.addEventListener("scroll", positionInboundDatePicker, true);
+    window.addEventListener("resize", updatePlanHorizontalScrollbar);
     $("#saveCellBtn").addEventListener("click", saveCellDraft);
     $("#clearCellBtn").addEventListener("click", clearCellDraft);
     $("#saveMachineCellBtn").addEventListener("click", saveMachineCellDraft);
