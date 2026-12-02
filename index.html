@@ -3311,6 +3311,51 @@
       gap: 8px;
       flex-wrap: wrap;
     }
+    .face-scan-import-dialog {
+      width: min(900px, calc(100vw - 24px));
+    }
+    .face-scan-file {
+      display: grid;
+      gap: 6px;
+      padding: 14px;
+      border: 1px dashed #7e9bb5;
+      border-radius: 6px;
+      background: #f5f9fc;
+    }
+    .face-scan-file input {
+      width: 100%;
+    }
+    .face-scan-stats {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+    }
+    .face-scan-stats .metric {
+      padding: 10px;
+      background: var(--surface-2);
+    }
+    .face-scan-preview {
+      max-height: 320px;
+    }
+    .face-scan-preview .warning-text {
+      color: #9a4b00;
+      font-weight: 800;
+    }
+    .face-scan-notice {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+      padding: 10px 12px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: #f5f9fc;
+    }
+    .face-scan-notice strong,
+    .face-scan-notice span {
+      display: block;
+    }
     .png-export-dialog {
       width: min(540px, calc(100vw - 24px));
       max-width: min(540px, calc(100vw - 24px));
@@ -4421,6 +4466,9 @@
       }
       .sync-v2-device-grid .wide {
         grid-column: auto;
+      }
+      .face-scan-stats {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
       }
     }
     @media (max-width: 560px) {
@@ -6032,6 +6080,22 @@
     </div>
   </dialog>
 
+  <dialog id="faceScanImportDialog" class="face-scan-import-dialog">
+    <form method="dialog">
+      <div class="dialog-head">
+        <div>
+          <h2>นำเข้า PDF ผู้สแกนหน้า</h2>
+          <p class="muted">รายชื่อที่นำเข้าจะใช้กรองคนงานตามวันที่ในเอกสาร</p>
+        </div>
+        <button class="ghost" value="cancel" aria-label="ปิด">ปิด</button>
+      </div>
+    </form>
+    <div class="dialog-body" id="faceScanImportBody"></div>
+    <div class="dialog-actions">
+      <button type="button" data-action="confirm-face-scan-import" id="confirmFaceScanImportBtn" class="primary" disabled>ยืนยันนำเข้ารายชื่อ</button>
+    </div>
+  </dialog>
+
   <dialog id="machineCellDialog">
     <form method="dialog">
       <div class="dialog-head">
@@ -6260,6 +6324,7 @@
     let sidebarCollapsed = localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === "1";
     let state = null;
     let cellDraft = null;
+    let faceScanImportDraft = null;
     let splitDraft = null;
     let prepDialogContext = null;
     let prepSaving = false;
@@ -6351,7 +6416,8 @@
           prepWorkId: "",
           prepItemId: "",
           selectedMachineCell: null,
-          machineRowsCollapsed: {}
+          machineRowsCollapsed: {},
+          workerListMode: "hide"
         },
         sync: {
           databaseUrl: DEFAULT_SYNC_URL,
@@ -6374,6 +6440,7 @@
         borrowedWorkers: [],
         attendanceComments: {},
         inboundAttendanceAssignments: {},
+        faceScanAttendance: {},
         prepWorks: [],
         periods: [],
         claimRecords: [],
@@ -6919,6 +6986,36 @@
       return normalized;
     }
 
+    function normalizeFaceScanAttendance(source = {}) {
+      if (!source || typeof source !== "object" || Array.isArray(source)) return {};
+      const normalized = {};
+      Object.entries(source).forEach(([date, record]) => {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !record || typeof record !== "object") return;
+        const seen = new Set();
+        const rows = (Array.isArray(record.rows) ? record.rows : []).map((row) => ({
+          code: String(row?.code || "").trim(),
+          name: String(row?.name || "").trim(),
+          date,
+          timeIn: String(row?.timeIn || "").trim(),
+          timeOut: String(row?.timeOut || "").trim(),
+          wage: Math.max(0, n(row?.wage)),
+          warnings: Array.isArray(row?.warnings) ? row.warnings.map((value) => String(value || "").trim()).filter(Boolean) : []
+        })).filter((row) => {
+          const key = `${row.code}|${row.name.toLowerCase()}`;
+          if ((!row.code && !row.name) || seen.has(key)) return false;
+          seen.add(key);
+          return true;
+        });
+        if (!rows.length) return;
+        normalized[date] = {
+          fileName: String(record.fileName || "").trim(),
+          importedAt: String(record.importedAt || "").trim(),
+          rows
+        };
+      });
+      return normalized;
+    }
+
     function normalizePrepStatus(status = "") {
       return PREP_STATUS_LABELS[status] ? status : "notStarted";
     }
@@ -7088,6 +7185,7 @@
       })).filter((row) => row.id) : [];
       next.attendanceComments = normalizeAttendanceComments(next.attendanceComments);
       next.inboundAttendanceAssignments = normalizeInboundAttendanceAssignments(next.inboundAttendanceAssignments);
+      next.faceScanAttendance = normalizeFaceScanAttendance(next.faceScanAttendance);
       next.prepWorks = normalizePrepWorks(next.prepWorks);
       next.periods = Array.isArray(next.periods) ? next.periods : [];
       next.periods.forEach((period) => {
@@ -7201,7 +7299,7 @@
       next.workPlans = next.workPlans.map((plan, index) => normalizeWorkPlan(plan, next, index));
       if (!next.workPlans.some((plan) => plan.id === next.ui.activeWorkPlanId)) next.ui.activeWorkPlanId = next.workPlans[0]?.id || "";
       if (!["all", "plan", "actual", "planActual"].includes(next.ui.fillMode)) next.ui.fillMode = "all";
-      if (!["hide", "move"].includes(next.ui.workerListMode)) next.ui.workerListMode = "hide";
+      if (!["hide", "move", "faceScan"].includes(next.ui.workerListMode)) next.ui.workerListMode = "hide";
       const viewOptions = buildingViewOptionsFromState(next);
       const planViewOptions = planBuildingViewOptionsFromState(next);
       const fallbackView = viewOptions[0] || "";
@@ -8632,7 +8730,304 @@
     }
 
     function workerListMode() {
-      return state.ui?.workerListMode === "move" ? "move" : "hide";
+      const mode = state.ui?.workerListMode;
+      return ["hide", "move", "faceScan"].includes(mode) ? mode : "hide";
+    }
+
+    /* FACE SCAN PDF PARSER START */
+    function faceScanIsoDate(value = "") {
+      const match = String(value || "").trim().match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})$/);
+      if (!match) return "";
+      const day = Number(match[1]);
+      const month = Number(match[2]);
+      let year = Number(match[3]);
+      if (year > 2400) year -= 543;
+      const check = new Date(Date.UTC(year, month - 1, day));
+      if (check.getUTCFullYear() !== year || check.getUTCMonth() !== month - 1 || check.getUTCDate() !== day) return "";
+      return `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+    }
+
+    function faceScanLinesFromTextItems(items = []) {
+      const lines = [];
+      (items || []).forEach((item) => {
+        const text = String(item?.str || "").trim();
+        if (!text) return;
+        const x = Number(item?.transform?.[4] || 0);
+        const y = Number(item?.transform?.[5] || 0);
+        let line = lines.find((candidate) => Math.abs(candidate.y - y) <= 2.5);
+        if (!line) {
+          line = { y, items: [] };
+          lines.push(line);
+        }
+        line.items.push({ x, text });
+      });
+      return lines
+        .sort((a, b) => b.y - a.y)
+        .map((line) => line.items.sort((a, b) => a.x - b.x).map((item) => item.text));
+    }
+
+    function faceScanRowWarnings(row) {
+      const warnings = [];
+      if (!row.timeIn || !row.timeOut) warnings.push("เวลาเข้าออกไม่ครบ");
+      if (row.timeIn && row.timeOut && row.timeIn === row.timeOut) warnings.push("เวลาเข้าเท่ากับเวลาออก");
+      if (Number(row.wage) <= 0) warnings.push("ค่าแรงเป็น 0");
+      return warnings;
+    }
+
+    function parseFaceScanLines(lines = []) {
+      const rows = [];
+      const seen = new Set();
+      const rowPattern = /^(\d{5,12})\s+(.+?)\s+(\d{1,2}[\/-]\d{1,2}[\/-]\d{4})\s+(\d{1,2}:\d{2}(?::\d{2})?)\s+(\d{1,2}:\d{2}(?::\d{2})?)\s+([\d,]+(?:\.\d+)?)$/;
+      (lines || []).forEach((values) => {
+        const joined = (Array.isArray(values) ? values : [values]).map((value) => String(value || "").trim()).filter(Boolean).join(" ").replace(/\s+/g, " ").trim();
+        const match = joined.match(rowPattern);
+        if (!match) return;
+        const date = faceScanIsoDate(match[3]);
+        if (!date) return;
+        const row = {
+          code: match[1],
+          name: match[2].trim(),
+          date,
+          timeIn: match[4],
+          timeOut: match[5],
+          wage: Number(match[6].replace(/,/g, "")) || 0
+        };
+        const key = `${row.date}|${row.code}`;
+        if (seen.has(key)) return;
+        seen.add(key);
+        row.warnings = faceScanRowWarnings(row);
+        rows.push(row);
+      });
+      return rows;
+    }
+    /* FACE SCAN PDF PARSER END */
+
+    function faceScanWorkerCode(value = "") {
+      return String(value || "").trim().replace(/\s+/g, "").toUpperCase();
+    }
+
+    function faceScanWorkerName(value = "") {
+      return String(value || "").trim().replace(/\s+/g, " ").toUpperCase();
+    }
+
+    function matchFaceScanRow(row) {
+      const code = faceScanWorkerCode(row?.code);
+      const name = faceScanWorkerName(row?.name);
+      let worker = code ? state.workers.find((candidate) => faceScanWorkerCode(candidate.code) === code) : null;
+      let matchedBy = worker ? "รหัสพนักงาน" : "";
+      if (!worker && name) {
+        worker = state.workers.find((candidate) => faceScanWorkerName(candidate.name) === name) || null;
+        matchedBy = worker ? "ชื่อ" : "";
+      }
+      return { worker, matchedBy };
+    }
+
+    function faceScanEligibleWorkerIds(date) {
+      const rows = state.faceScanAttendance?.[date]?.rows || [];
+      return new Set(rows.map((row) => matchFaceScanRow(row).worker?.id).filter(Boolean));
+    }
+
+    function faceScanDateStatus(date) {
+      const record = state.faceScanAttendance?.[date];
+      if (!record) return { imported: false, total: 0, matched: 0, unmatched: 0, warnings: 0 };
+      const matches = record.rows.map((row) => matchFaceScanRow(row));
+      return {
+        imported: true,
+        total: record.rows.length,
+        matched: matches.filter((match) => match.worker).length,
+        unmatched: matches.filter((match) => !match.worker).length,
+        warnings: record.rows.filter((row) => row.warnings?.length).length
+      };
+    }
+
+    async function ensureFaceScanPdfJs() {
+      if (window.pdfjsLib) return window.pdfjsLib;
+      if (ensureFaceScanPdfJs.loading) return ensureFaceScanPdfJs.loading;
+      ensureFaceScanPdfJs.loading = new Promise((resolve, reject) => {
+        const script = document.createElement("script");
+        script.src = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js";
+        script.crossOrigin = "anonymous";
+        script.onload = () => {
+          if (!window.pdfjsLib) return reject(new Error("เปิดตัวอ่าน PDF ไม่สำเร็จ"));
+          window.pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+          resolve(window.pdfjsLib);
+        };
+        script.onerror = () => reject(new Error("โหลดตัวอ่าน PDF ไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ต"));
+        document.head.appendChild(script);
+      }).catch((error) => {
+        ensureFaceScanPdfJs.loading = null;
+        throw error;
+      });
+      return ensureFaceScanPdfJs.loading;
+    }
+
+    async function ensureFaceScanOcr() {
+      if (window.Tesseract) return window.Tesseract;
+      if (ensureFaceScanOcr.loading) return ensureFaceScanOcr.loading;
+      ensureFaceScanOcr.loading = new Promise((resolve, reject) => {
+        const script = document.createElement("script");
+        script.src = "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js";
+        script.crossOrigin = "anonymous";
+        script.onload = () => window.Tesseract ? resolve(window.Tesseract) : reject(new Error("เปิด OCR ไม่สำเร็จ"));
+        script.onerror = () => reject(new Error("โหลด OCR ไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ต"));
+        document.head.appendChild(script);
+      }).catch((error) => {
+        ensureFaceScanOcr.loading = null;
+        throw error;
+      });
+      return ensureFaceScanOcr.loading;
+    }
+
+    async function ocrFaceScanPdf(pdf) {
+      const Tesseract = await ensureFaceScanOcr();
+      const worker = await Tesseract.createWorker("eng+tha");
+      const lines = [];
+      try {
+        for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
+          if (faceScanImportDraft) {
+            faceScanImportDraft.status = `PDF ไม่มีข้อความ กำลังอ่านภาพหน้า ${pageNumber}/${pdf.numPages} ด้วย OCR...`;
+            renderFaceScanImportDialog();
+          }
+          const page = await pdf.getPage(pageNumber);
+          const viewport = page.getViewport({ scale: 2.2 });
+          const canvas = document.createElement("canvas");
+          canvas.width = Math.ceil(viewport.width);
+          canvas.height = Math.ceil(viewport.height);
+          await page.render({ canvasContext: canvas.getContext("2d"), viewport }).promise;
+          const result = await worker.recognize(canvas);
+          String(result?.data?.text || "").split(/\r?\n/).forEach((line) => {
+            if (line.trim()) lines.push([line]);
+          });
+          canvas.width = 1;
+          canvas.height = 1;
+        }
+      } finally {
+        await worker.terminate();
+      }
+      return parseFaceScanLines(lines);
+    }
+
+    async function extractFaceScanPdfRows(file) {
+      const pdfjs = await ensureFaceScanPdfJs();
+      const loadingTask = pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) });
+      const pdf = await loadingTask.promise;
+      const lines = [];
+      try {
+        for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
+          const page = await pdf.getPage(pageNumber);
+          const text = await page.getTextContent();
+          lines.push(...faceScanLinesFromTextItems(text.items));
+        }
+        const textRows = parseFaceScanLines(lines);
+        if (textRows.length) return textRows;
+        return await ocrFaceScanPdf(pdf);
+      } finally {
+        await pdf.destroy();
+      }
+    }
+
+    function renderFaceScanImportDialog() {
+      const body = $("#faceScanImportBody");
+      const confirmButton = $("#confirmFaceScanImportBtn");
+      if (!body || !confirmButton) return;
+      const draft = faceScanImportDraft;
+      const rows = draft?.rows || [];
+      const matches = rows.map((row) => matchFaceScanRow(row));
+      const matched = matches.filter((match) => match.worker).length;
+      const needsReview = rows.filter((row, index) => !matches[index].worker || row.warnings?.length).length;
+      const dates = [...new Set(rows.map((row) => row.date))].sort();
+      const existing = Object.entries(state.faceScanAttendance || {}).sort(([a], [b]) => b.localeCompare(a));
+      const previewRows = rows.map((row, index) => {
+        const match = matches[index];
+        return `<tr>
+          <td>${esc(row.code)}</td>
+          <td>${esc(row.name)}</td>
+          <td>${esc(dateLabel(row.date))}</td>
+          <td>${esc(row.timeIn)} - ${esc(row.timeOut)}</td>
+          <td>${match.worker ? `<span class="pill green">${esc(match.worker.code)} · ${esc(match.worker.name)}</span>` : `<span class="pill red">จับคู่ไม่ได้</span>`}</td>
+          <td class="warning-text">${row.warnings?.length ? esc(row.warnings.join(" · ")) : "-"}</td>
+        </tr>`;
+      }).join("");
+      body.innerHTML = `
+        <label class="face-scan-file">
+          <strong>${draft?.fileName ? `ไฟล์ที่เลือก: ${esc(draft.fileName)}` : "เลือกไฟล์ PDF จากระบบสแกนหน้า"}</strong>
+          <span class="muted">รองรับ PDF หลายหน้า และแยกรายชื่อตามวันที่ในเอกสาร</span>
+          <input id="faceScanPdfFile" type="file" accept="application/pdf,.pdf" ${draft?.loading ? "disabled" : ""}>
+        </label>
+        ${draft?.loading ? `<div class="sync-help">${esc(draft.status || "กำลังอ่านและตรวจสอบ PDF...")}</div>` : ""}
+        ${draft?.error ? `<div class="error">${esc(draft.error)}</div>` : ""}
+        ${rows.length ? `
+          <div class="face-scan-stats">
+            <div class="metric"><span>วันที่พบ</span><strong>${dates.length}</strong></div>
+            <div class="metric"><span>รายชื่อทั้งหมด</span><strong>${rows.length}</strong></div>
+            <div class="metric"><span>จับคู่สำเร็จ</span><strong>${matched}</strong></div>
+            <div class="metric"><span>ต้องตรวจสอบ</span><strong>${needsReview}</strong></div>
+          </div>
+          <div class="table-wrap face-scan-preview">
+            <table>
+              <thead><tr><th>รหัส</th><th>ชื่อจาก PDF</th><th>วันที่</th><th>เวลา</th><th>จับคู่ Planora</th><th>หมายเหตุ</th></tr></thead>
+              <tbody>${previewRows}</tbody>
+            </table>
+          </div>
+        ` : ""}
+        ${existing.length ? `
+          <div>
+            <strong>ข้อมูลที่นำเข้าแล้ว</strong>
+            <div class="inline-list" style="margin-top:8px">${existing.map(([date, record]) => `<span class="pill">${esc(dateLabel(date))} · ${record.rows.length} คน</span>`).join("")}</div>
+          </div>
+        ` : ""}
+      `;
+      confirmButton.disabled = !rows.length || Boolean(draft?.loading);
+    }
+
+    function openFaceScanImportDialog() {
+      faceScanImportDraft = null;
+      renderFaceScanImportDialog();
+      const dialog = $("#faceScanImportDialog");
+      if (dialog && !dialog.open) dialog.showModal();
+    }
+
+    async function loadFaceScanPdfFile(file) {
+      if (!file) return;
+      if (!file.name.toLowerCase().endsWith(".pdf")) {
+        faceScanImportDraft = { fileName: file.name, rows: [], error: "กรุณาเลือกไฟล์ PDF" };
+        return renderFaceScanImportDialog();
+      }
+      faceScanImportDraft = { fileName: file.name, rows: [], loading: true, error: "" };
+      renderFaceScanImportDialog();
+      try {
+        const rows = await extractFaceScanPdfRows(file);
+        if (!rows.length) throw new Error("ไม่พบตารางรายชื่อผู้สแกนหน้าใน PDF");
+        faceScanImportDraft = { fileName: file.name, rows, loading: false, error: "" };
+      } catch (error) {
+        console.error(error);
+        faceScanImportDraft = { fileName: file.name, rows: [], loading: false, error: error.message || "อ่าน PDF ไม่สำเร็จ" };
+      }
+      renderFaceScanImportDialog();
+    }
+
+    function confirmFaceScanImport() {
+      const rows = faceScanImportDraft?.rows || [];
+      if (!rows.length) return;
+      recordHistory("นำเข้ารายชื่อผู้สแกนหน้า");
+      const grouped = new Map();
+      rows.forEach((row) => {
+        if (!grouped.has(row.date)) grouped.set(row.date, []);
+        grouped.get(row.date).push({ ...row });
+      });
+      state.faceScanAttendance = state.faceScanAttendance || {};
+      grouped.forEach((dateRows, date) => {
+        state.faceScanAttendance[date] = {
+          fileName: faceScanImportDraft.fileName,
+          importedAt: new Date().toISOString(),
+          rows: dateRows
+        };
+      });
+      saveState();
+      $("#faceScanImportDialog")?.close();
+      faceScanImportDraft = null;
+      renderPlanPreservingScroll();
+      showToast(`นำเข้ารายชื่อผู้สแกนหน้า ${rows.length} คน ${grouped.size} วันแล้ว`);
     }
 
     function assignedLabel(assigned) {
@@ -10000,6 +10395,7 @@
       const el = $("#tab-plan");
       const fillMode = state.ui.fillMode || "all";
       const listMode = workerListMode();
+      const faceScanDateCount = Object.keys(state.faceScanAttendance || {}).length;
       const selectedPeriod = state.ui.selectedCell ? getPeriod(state.ui.selectedCell.periodId) : null;
       const hasSelected = selectedPeriod && periodEnabled(selectedPeriod);
       const selectedCount = selectedCellRefs().length;
@@ -10024,7 +10420,9 @@
               <label class="fill-mode"><span>รายชื่อคนงาน</span><select id="workerListModeSelect">
                 <option value="hide" ${listMode === "hide" ? "selected" : ""}>ตัดชื่อที่ใช้แล้วออก</option>
                 <option value="move" ${listMode === "move" ? "selected" : ""}>ไฮไลต์และย้ายเมื่อยืนยัน</option>
+                <option value="faceScan" ${listMode === "faceScan" ? "selected" : ""}>เฉพาะผู้สแกนหน้า</option>
               </select></label>
+              ${listMode === "faceScan" ? `<button data-action="open-face-scan-import">${faceScanDateCount ? `PDF สแกนหน้า ${faceScanDateCount} วัน` : "นำเข้า PDF สแกนหน้า"}</button>` : ""}
               <button id="openSelectedCellBtn" data-action="open-selected-cell" ${hasSelected ? "" : "disabled"}>เปิดช่องที่เลือก</button>
               <button id="clearSelectedCellsBtn" class="danger" data-action="clear-selected-cells" ${selectedCount ? "" : "disabled"}>ล้าง ${selectedCount || ""} ช่อง</button>
               <span class="pill">แดง = งานจริง</span>
@@ -10055,11 +10453,14 @@
       const ignore = item ? { periodId: period.id, itemId: item.id, date: quick.date } : null;
       const usedInCell = new Set(item ? actualEntries(item, quick.date).map((row) => row.workerId) : []);
       const listMode = workerListMode();
+      const faceScanIds = listMode === "faceScan" ? faceScanEligibleWorkerIds(quick.date) : null;
       const workerRows = state.workers.map((worker) => {
         const assigned = ignore ? workerAssignedInfo(worker.id, quick.date, ignore) : null;
         const borrowed = borrowedWorkerInfo(worker.id, quick.date);
         const inCell = usedInCell.has(worker.id);
-        const hidden = listMode === "hide" && (assigned || inCell || borrowed);
+        const hidden = listMode === "faceScan"
+          ? (!faceScanIds.has(worker.id) || assigned || inCell || borrowed)
+          : listMode === "hide" && (assigned || inCell || borrowed);
         const disabled = inCell;
         const extraLabel = inCell ? "อยู่ในช่องนี้แล้ว" : "";
         return { worker, assigned, borrowed, hidden, disabled, extraLabel };
@@ -10086,7 +10487,7 @@
               <label><span>รายการ</span><select data-quick-field="itemId">${(period?.items || []).map((row) => `<option value="${row.id}" ${item?.id === row.id ? "selected" : ""}>${esc(row.name)}</option>`).join("")}</select></label>
               <label><span>วันที่</span><input type="date" data-quick-field="date" min="${esc(planStartDate())}" max="${esc(planEndDate())}" value="${esc(quick.date)}"></label>
               <label><span>จำนวนแรงตามแผน</span><input type="number" min="0" step="1" data-quick-field="planned" value="${esc(Math.round(quick.planned ?? currentPlanned ?? 0))}"></label>
-              <label><span>คนงานที่ทำจริง</span><select data-quick-field="workerId">${workerOptions}</select></label>
+              <label><span>คนงานที่ทำจริง</span><select data-quick-field="workerId">${workerOptions || `<option value="">${listMode === "faceScan" ? "ยังไม่มีรายชื่อผู้สแกนหน้าสำหรับวันนี้" : "ยังไม่มีรายชื่อที่เลือกได้"}</option>`}</select></label>
               <label><span>เวลา</span><select data-quick-field="unit">
                 <option value="full" ${quick.unit === "full" ? "selected" : ""}>เต็มวัน</option>
                 <option value="half" ${quick.unit === "half" ? "selected" : ""}>ครึ่งวัน</option>
@@ -12625,14 +13026,17 @@
       const ignore = { periodId: cellDraft.periodId, itemId: cellDraft.itemId, date: cellDraft.date };
       const draftWorkerIds = new Set(cellDraft.assignments.map((row) => row.workerId));
       const listMode = workerListMode();
+      const faceScanIds = listMode === "faceScan" ? faceScanEligibleWorkerIds(cellDraft.date) : null;
+      const faceScanStatus = listMode === "faceScan" ? faceScanDateStatus(cellDraft.date) : null;
       const ownWorkerOptions = state.workers.map((worker) => {
         const assigned = workerAssignedInfo(worker.id, cellDraft.date, ignore);
         const borrowed = borrowedWorkerInfo(worker.id, cellDraft.date);
         const inDraft = draftWorkerIds.has(worker.id);
+        if (listMode === "faceScan" && (!faceScanIds.has(worker.id) || assigned || inDraft || borrowed)) return "";
         if (listMode === "hide" && (assigned || inDraft || borrowed)) return "";
         return workerOption(worker, assigned, false, inDraft, inDraft ? "อยู่ในช่องนี้แล้ว" : "", borrowed);
       }).join("");
-      const externalWorkerOptions = cellDraft.includeExternalWorkers
+      const externalWorkerOptions = listMode !== "faceScan" && cellDraft.includeExternalWorkers
         ? (state.externalWorkerBuildings || []).map((building) => {
             const options = (building.workers || []).map((worker) => {
               const assigned = workerAssignedInfo(worker.id, cellDraft.date, ignore);
@@ -12690,10 +13094,14 @@
         <div class="panel">
           <div class="panel-head"><h3>คนงาน</h3></div>
           <div class="panel-body">
-            <label class="worker-source-toggle">
+            ${faceScanStatus ? `<div class="face-scan-notice">
+              <div><strong>${faceScanStatus.imported ? `ผู้สแกนหน้า ${faceScanStatus.total} คน · จับคู่ได้ ${faceScanStatus.matched} คน` : "ยังไม่มี PDF ผู้สแกนหน้าสำหรับวันนี้"}</strong><span class="muted">${esc(dateLabel(cellDraft.date))}${faceScanStatus.unmatched ? ` · จับคู่ไม่ได้ ${faceScanStatus.unmatched} คน` : ""}</span></div>
+              <button type="button" data-action="open-face-scan-import">${faceScanStatus.imported ? "เปลี่ยน PDF" : "นำเข้า PDF"}</button>
+            </div>` : ""}
+            ${listMode !== "faceScan" ? `<label class="worker-source-toggle">
               <span><strong>ยืมคนงานหลังอื่น</strong><span class="muted">เปิดเพื่อแสดงรายชื่อคนงานจากอาคารอื่น</span></span>
               <input type="checkbox" data-cell-draft-toggle="includeExternalWorkers" ${cellDraft.includeExternalWorkers ? "checked" : ""}>
-            </label>
+            </label>` : ""}
             <div class="form-grid" style="margin-bottom:10px">
               <label><span>เลือกคนงาน</span><select id="draftWorkerSelect">${workerOptions || `<option value="">ยังไม่มีรายชื่อที่เลือกได้</option>`}</select></label>
               <label><span>ประเภทเวลา</span><select id="draftWorkerUnit"><option value="full">เต็มวัน</option><option value="half">ครึ่งวัน</option><option value="hours">รายชั่วโมง</option></select></label>
@@ -14548,6 +14956,8 @@
         if (event.ctrlKey || event.metaKey) return toggleSelectedCell(ref);
         return selectPlanCell(ref);
       }
+      if (action === "open-face-scan-import") return openFaceScanImportDialog();
+      if (action === "confirm-face-scan-import") return confirmFaceScanImport();
       if (action === "quick-add-worker") return quickAddWorker();
       if (action === "quick-save-plan") return quickSetPlan();
       if (action === "quick-add-machine") return quickAddMachine();
@@ -14859,6 +15269,7 @@
 
     function handleChange(event) {
       const target = event.target;
+      if (target.id === "faceScanPdfFile") return loadFaceScanPdfFile(target.files?.[0]);
       if (target.id === "mobileNav") return setActiveTab(target.value);
       if (target.dataset.claimField) return updateClaimField(target);
       if (target.dataset.claimAllocationField) return updateClaimAllocation(target);
@@ -14960,7 +15371,9 @@
       if (target.id === "workerListModeSelect") {
         state.ui.workerListMode = target.value;
         saveState();
-        return renderPlan();
+        renderPlan();
+        if (target.value === "faceScan") requestAnimationFrame(openFaceScanImportDialog);
+        return;
       }
       if (target.dataset.periodFilter) {
         const key = target.dataset.periodFilter;
@@ -16878,6 +17291,12 @@
     window.addEventListener("resize", updatePlanHorizontalScrollbar);
     $("#saveCellBtn").addEventListener("click", saveCellDraft);
     $("#clearCellBtn").addEventListener("click", clearCellDraft);
+    $("#faceScanImportDialog").addEventListener("close", () => {
+      faceScanImportDraft = null;
+    });
+    $("#faceScanImportDialog").addEventListener("click", (event) => {
+      if (event.target?.id === "faceScanImportDialog") $("#faceScanImportDialog").close();
+    });
     $("#saveMachineCellBtn").addEventListener("click", saveMachineCellDraft);
     $("#clearMachineCellBtn").addEventListener("click", clearMachineCellDraft);
     $("#machineCellDialog").addEventListener("close", () => {
