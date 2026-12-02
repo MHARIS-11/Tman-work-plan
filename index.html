@@ -571,6 +571,73 @@
       gap: 12px;
       min-width: 0;
     }
+    .all-workers-toolbar {
+      display: flex;
+      align-items: end;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .all-workers-toolbar label {
+      flex: 1 1 320px;
+      max-width: 620px;
+    }
+    .all-workers-summary {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .all-workers-table {
+      min-width: 860px;
+    }
+    .all-workers-table tr.is-regular td {
+      background: var(--primary-soft);
+    }
+    .all-workers-table tr.is-regular:hover td {
+      background: oklch(0.955 0.026 160);
+    }
+    .worker-affiliation {
+      display: inline-flex;
+      align-items: center;
+      min-height: 26px;
+      padding: 3px 9px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: var(--surface);
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+    .worker-affiliation.is-regular {
+      border-color: oklch(0.66 0.1 160);
+      background: var(--primary);
+      color: white;
+    }
+    .worker-destination-dialog {
+      width: min(520px, calc(100vw - 24px));
+    }
+    .worker-destination-list {
+      display: grid;
+      gap: 8px;
+    }
+    .worker-destination-option {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      width: 100%;
+      min-height: 48px;
+      padding: 10px 12px;
+      text-align: left;
+      background: var(--surface);
+    }
+    .worker-destination-option span {
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+    }
     .dashboard-scope-cards {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
@@ -6096,6 +6163,23 @@
     </div>
   </dialog>
 
+  <dialog id="workerDestinationDialog" class="worker-destination-dialog" aria-labelledby="workerDestinationDialogTitle">
+    <div class="dialog-head">
+      <div>
+        <h2 id="workerDestinationDialogTitle">ย้ายคนงานประจำ</h2>
+        <p class="muted" id="workerDestinationDialogMeta"></p>
+      </div>
+      <button type="button" class="ghost" data-action="close-worker-destination" aria-label="ปิด">ปิด</button>
+    </div>
+    <div class="dialog-body">
+      <p class="muted">เลือกปลายทางใหม่ รายการลงงานและประวัติเดิมจะยังอยู่ครบ</p>
+      <div id="workerDestinationList" class="worker-destination-list"></div>
+    </div>
+    <div class="dialog-actions">
+      <button type="button" class="ghost" data-action="close-worker-destination">ยกเลิก</button>
+    </div>
+  </dialog>
+
   <dialog id="machineCellDialog">
     <form method="dialog">
       <div class="dialog-head">
@@ -6355,6 +6439,7 @@
     let attendanceCommentInitialText = "";
     let attendanceInboundDraft = null;
     let inboundDatePickerState = null;
+    let workerMoveDraftId = "";
 
     function makePlan() { return {}; }
     function makeActual() { return {}; }
@@ -6434,6 +6519,7 @@
         buildings: [""],
         manual: { ALL: { initialLaborCost: 0, initialMachineCost: 0, note: "" } },
         workers: [],
+        unassignedWorkers: [],
         externalWorkerBuildings: [],
         machines: [],
         holidays: [],
@@ -7148,7 +7234,18 @@
       next.manual = next.manual || {};
       next.manual = cloneManual(next.manual);
       next.buildings = Array.isArray(next.buildings) ? next.buildings.map((row) => String(row || "").trim()).filter((row, index, list) => index === list.indexOf(row)) : [];
-      next.workers = Array.isArray(next.workers) ? next.workers : [];
+      next.workers = Array.isArray(next.workers) ? next.workers.map((worker) => ({
+        id: worker.id || uid("w"),
+        code: String(worker.code || "").trim(),
+        name: String(worker.name || "").trim(),
+        dailyWage: n(worker.dailyWage)
+      })).filter((worker) => worker.id) : [];
+      next.unassignedWorkers = Array.isArray(next.unassignedWorkers) ? next.unassignedWorkers.map((worker) => ({
+        id: worker.id || uid("uw"),
+        code: String(worker.code || "").trim(),
+        name: String(worker.name || "").trim(),
+        dailyWage: n(worker.dailyWage)
+      })).filter((worker) => worker.id) : [];
       next.externalWorkerBuildings = Array.isArray(next.externalWorkerBuildings) ? next.externalWorkerBuildings.map((building) => ({
         id: building.id || uid("ewb"),
         name: String(building.name || "").trim(),
@@ -7323,7 +7420,7 @@
       if (!viewOptions.includes(next.ui.attendanceView)) next.ui.attendanceView = fallbackCombined;
       if (!viewOptions.includes(next.ui.borrowView) && next.ui.borrowView !== "ALL") next.ui.borrowView = fallbackCombined;
       if (!["full", "noWage"].includes(next.ui.attendanceExportMode)) next.ui.attendanceExportMode = "full";
-      if (!["regular", "inbound", "outbound"].includes(next.ui.workerTab)) next.ui.workerTab = "regular";
+      if (!["regular", "all", "inbound", "outbound"].includes(next.ui.workerTab)) next.ui.workerTab = "regular";
       next.ui.borrowDraft = next.ui.borrowDraft && typeof next.ui.borrowDraft === "object" ? next.ui.borrowDraft : {};
       next.ui.borrowMonth = next.ui.borrowMonth || "";
       if (!next.externalWorkerBuildings.some((building) => building.id === next.ui.externalWorkerBuildingId)) {
@@ -7614,8 +7711,36 @@
       return externalWorkerRecords().find((row) => row.worker.id === id) || null;
     }
 
+    function workerDirectoryRecord(id) {
+      const regular = state.workers.find((worker) => worker.id === id);
+      if (regular) return { worker: regular, type: "regular", buildingId: "", buildingName: "" };
+      const external = externalWorkerRecord(id);
+      if (external) return { ...external, type: "building" };
+      const unassigned = (state.unassignedWorkers || []).find((worker) => worker.id === id);
+      return unassigned ? { worker: unassigned, type: "unassigned", buildingId: "", buildingName: "" } : null;
+    }
+
+    function allWorkerDirectoryRecords() {
+      const records = [
+        ...state.workers.map((worker) => ({ worker, type: "regular", buildingId: "", buildingName: "" })),
+        ...externalWorkerRecords().map((record) => ({ ...record, type: "building" })),
+        ...(state.unassignedWorkers || []).map((worker) => ({ worker, type: "unassigned", buildingId: "", buildingName: "" }))
+      ];
+      const unique = new Map();
+      records.forEach((record) => {
+        const key = String(record.worker.code || record.worker.id).trim().toLowerCase();
+        if (!unique.has(key)) unique.set(key, record);
+      });
+      return [...unique.values()].sort((a, b) => naturalSort(a.worker.code, b.worker.code) || naturalSort(a.worker.name, b.worker.name));
+    }
+
+    function workerByCode(code) {
+      const key = String(code || "").trim().toLowerCase();
+      return allWorkerDirectoryRecords().find(({ worker }) => String(worker.code || "").trim().toLowerCase() === key) || null;
+    }
+
     function getWorker(id) {
-      return state.workers.find((worker) => worker.id === id) || externalWorkerRecord(id)?.worker;
+      return workerDirectoryRecord(id)?.worker;
     }
 
     function externalWorkerSource(id) {
@@ -9364,7 +9489,7 @@
             </section>
           `).join("")}
         </div>
-      ` : `<div class="attendance-inbound-empty"><strong>ยังไม่มีคนงานรับโอน</strong><p>เพิ่มอาคารและรายชื่อที่แท็บ คนงาน → รับโอนแรงงาน ก่อน</p></div>`;
+      ` : `<div class="attendance-inbound-empty"><strong>ยังไม่มีคนงานจากอาคารอื่น</strong><p>เพิ่มอาคารและรายชื่อที่แท็บ คนงาน → คนงานแต่ละอาคาร ก่อน</p></div>`;
     }
 
     function updateAttendanceInboundDraft(target) {
@@ -11156,7 +11281,7 @@
     function externalBuildingLabel(name) {
       const value = String(name || "").trim();
       if (!value) return "ยังไม่ตั้งชื่ออาคาร";
-      return /^(หลัง|อาคาร)\s*/.test(value) ? value : buildingLabel(value);
+      return /^(หลัง|อาคาร)\s*/.test(value) ? value : `อาคาร ${value}`;
     }
 
     function renderExternalWorkers(target = null) {
@@ -11211,8 +11336,8 @@
           <div class="panel">
             <div class="panel-head external-manager-toolbar">
               <div>
-                <h2>รับโอนแรงงาน</h2>
-                <p class="muted">จัดเก็บคนงานจากอาคารอื่น เพื่อเรียกใช้ในแผนงวดงานเมื่อต้องการ</p>
+                <h2>คนงานแต่ละอาคาร</h2>
+                <p class="muted">จัดกลุ่มรายชื่อคนงานตามอาคาร เพื่อเรียกใช้ในแผนงวดงานเมื่อต้องการ</p>
               </div>
               <div class="external-manager-summary">
                 <span class="pill">${money(buildings.length, 0)} อาคาร</span>
@@ -11334,6 +11459,7 @@
                     <td><input class="num" type="number" data-worker-field="dailyWage" data-worker-id="${worker.id}" value="${esc(worker.dailyWage)}"></td>
                     <td class="num">${money(n(worker.dailyWage) / n(state.settings.dayHours), 0)}</td>
                     <td class="worker-actions">
+                      <button data-action="open-worker-destination" data-worker-id="${worker.id}">เอาออกจากคนงานประจำ</button>
                       <button class="danger" data-action="delete-worker" data-worker-id="${worker.id}">ลบ</button>
                       <button data-action="copy-worker" data-worker-id="${worker.id}" title="คัดลอกรหัส ชื่อ และค่าแรง">คัดลอก</button>
                     </td>
@@ -11346,8 +11472,66 @@
       `;
     }
 
+    function workerAffiliationLabel(record) {
+      if (record.type === "regular") return "คนงานประจำ";
+      if (record.type === "building") return externalBuildingLabel(record.buildingName);
+      return "ยังไม่สังกัดอาคาร";
+    }
+
+    function renderAllWorkers(target = null) {
+      const el = target || $("#workerSubPanel");
+      if (!el) return;
+      const records = allWorkerDirectoryRecords();
+      const regularCount = records.filter((record) => record.type === "regular").length;
+      const buildingCount = records.filter((record) => record.type === "building").length;
+      const unassignedCount = records.filter((record) => record.type === "unassigned").length;
+      el.innerHTML = `
+        <div class="section">
+          <div class="panel">
+            <div class="panel-head all-workers-toolbar">
+              <label>
+                <span>ค้นหาคนงานทั้งหมด</span>
+                <input id="allWorkerSearch" type="search" placeholder="ค้นหารหัสพนักงานหรือชื่อ">
+              </label>
+              <div class="all-workers-summary">
+                <span class="pill green">ประจำ ${money(regularCount, 0)} คน</span>
+                <span class="pill">ตามอาคาร ${money(buildingCount, 0)} คน</span>
+                <span class="pill">ยังไม่สังกัด ${money(unassignedCount, 0)} คน</span>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table class="all-workers-table">
+                <thead><tr><th>#</th><th>รหัส</th><th>ชื่อ-สกุล</th><th>สังกัด</th><th class="num">ค่าแรงเต็มวัน</th><th></th></tr></thead>
+                <tbody>
+                  ${records.map((record, index) => {
+                    const worker = record.worker;
+                    const regular = record.type === "regular";
+                    return `
+                      <tr class="${regular ? "is-regular" : ""}" data-all-worker-row data-filter-text="${esc(`${worker.code} ${worker.name}`.toLowerCase())}">
+                        <td>${money(index + 1, 0)}</td>
+                        <td><strong>${esc(worker.code)}</strong></td>
+                        <td>${esc(worker.name)}</td>
+                        <td><span class="worker-affiliation ${regular ? "is-regular" : ""}">${esc(workerAffiliationLabel(record))}</span></td>
+                        <td class="num">${money(worker.dailyWage, 0)}</td>
+                        <td class="worker-actions">
+                          ${regular
+                            ? `<button data-action="open-worker-destination" data-worker-id="${esc(worker.id)}">ย้ายสังกัด</button>`
+                            : `<button class="primary" data-action="promote-worker-regular" data-worker-id="${esc(worker.id)}">ตั้งเป็นคนงานประจำ</button>`}
+                          <button data-action="copy-worker" data-worker-id="${esc(worker.id)}" title="คัดลอกรหัส ชื่อ และค่าแรง">คัดลอก</button>
+                        </td>
+                      </tr>
+                    `;
+                  }).join("") || `<tr><td colspan="6" class="muted">ยังไม่มีรายชื่อคนงาน</td></tr>`}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
     function workforceTab() {
-      return ["regular", "inbound", "outbound"].includes(state.ui?.workerTab) ? state.ui.workerTab : "regular";
+      return ["regular", "all", "inbound", "outbound"].includes(state.ui?.workerTab) ? state.ui.workerTab : "regular";
     }
 
     function renderWorkers() {
@@ -11355,7 +11539,8 @@
       const active = workforceTab();
       const tabLabels = [
         ["regular", "คนงานประจำ", `${money(state.workers.length, 0)} คน`],
-        ["inbound", "รับโอนแรงงาน", `${money(externalWorkerRecords().length, 0)} คน`],
+        ["all", "คนงานทั้งหมด", `${money(allWorkerDirectoryRecords().length, 0)} คน`],
+        ["inbound", "คนงานแต่ละอาคาร", `${money(externalWorkerRecords().length, 0)} คน`],
         ["outbound", "ส่งโอนแรงงาน", `${money((state.borrowedWorkers || []).length, 0)} รายการ`]
       ];
       el.innerHTML = `
@@ -11364,7 +11549,7 @@
             <div class="panel-head">
               <div>
                 <h2>คนงาน</h2>
-                <p class="muted">จัดการคนงานประจำ รับโอนแรงงานจากหลังอื่น และส่งโอนแรงงานของเราไปช่วยหลังอื่น</p>
+                <p class="muted">จัดการคนงานประจำ คนงานตามอาคาร รายชื่อทั้งหมด และการส่งโอนแรงงาน</p>
               </div>
             </div>
             <div class="panel-body">
@@ -11381,6 +11566,7 @@
         </div>
       `;
       const panel = $("#workerSubPanel");
+      if (active === "all") return renderAllWorkers(panel);
       if (active === "inbound") return renderExternalWorkers(panel);
       if (active === "outbound") return renderBorrowedWorkers(panel);
       return renderRegularWorkers(panel);
@@ -15007,6 +15193,10 @@
       if (action === "delete-main-period") return deleteMainPeriod(button.dataset.periodMainKey);
       if (action === "delete-item") return deleteItem(button.dataset.periodId, button.dataset.itemId);
       if (action === "add-worker") return addWorker();
+      if (action === "open-worker-destination") return openWorkerDestinationDialog(button.dataset.workerId);
+      if (action === "close-worker-destination") return closeWorkerDestinationDialog();
+      if (action === "move-regular-worker") return moveRegularWorker(button.dataset.destination, button.dataset.buildingId);
+      if (action === "promote-worker-regular") return promoteWorkerToRegular(button.dataset.workerId);
       if (action === "delete-worker") return deleteWorker(button.dataset.workerId);
       if (action === "copy-worker") return copyWorker(button.dataset.workerId);
       if (action === "toggle-external-building-add") {
@@ -15108,6 +15298,13 @@
       if (target.id === "externalWorkerSearch") {
         const query = target.value.trim().toLowerCase();
         target.closest(".external-detail-body")?.querySelectorAll("[data-external-worker-row]").forEach((row) => {
+          row.classList.toggle("is-filtered-out", !String(row.dataset.filterText || "").includes(query));
+        });
+        return;
+      }
+      if (target.id === "allWorkerSearch") {
+        const query = target.value.trim().toLowerCase();
+        target.closest(".panel")?.querySelectorAll("[data-all-worker-row]").forEach((row) => {
           row.classList.toggle("is-filtered-out", !String(row.dataset.filterText || "").includes(query));
         });
         return;
@@ -15874,9 +16071,84 @@
       const name = $("#workerName").value.trim();
       const wage = n($("#workerWage").value);
       if (!code || !name) return showToast("กรอกรหัสและชื่อคนงานก่อน");
+      if (workerByCode(code)) return showToast("รหัสพนักงานนี้ถูกใช้แล้ว");
       state.workers.push({ id: uid("w"), code, name, dailyWage: wage });
       saveState();
       renderWorkers();
+    }
+
+    function removeWorkerFromDirectoryContainers(workerId) {
+      const record = workerDirectoryRecord(workerId);
+      if (!record) return null;
+      state.workers = state.workers.filter((worker) => worker.id !== workerId);
+      state.unassignedWorkers = (state.unassignedWorkers || []).filter((worker) => worker.id !== workerId);
+      (state.externalWorkerBuildings || []).forEach((building) => {
+        building.workers = (building.workers || []).filter((worker) => worker.id !== workerId);
+      });
+      return record.worker;
+    }
+
+    function promoteWorkerToRegular(workerId, options = {}) {
+      const record = workerDirectoryRecord(workerId);
+      if (!record) return showToast("ไม่พบข้อมูลคนงาน");
+      if (record.type === "regular") return showToast("คนงานนี้เป็นคนงานประจำอยู่แล้ว");
+      const worker = removeWorkerFromDirectoryContainers(workerId);
+      state.workers.push(worker);
+      if (!options.skipSave) saveState();
+      if (!options.skipRender) renderWorkers();
+      if (!options.silent) showToast(`${worker.code} เป็นคนงานประจำแล้ว`);
+      return worker;
+    }
+
+    function renderWorkerDestinationDialog() {
+      const record = workerDirectoryRecord(workerMoveDraftId);
+      const dialog = $("#workerDestinationDialog");
+      if (!record || record.type !== "regular" || !dialog) return closeWorkerDestinationDialog();
+      $("#workerDestinationDialogMeta").textContent = `${record.worker.code} · ${record.worker.name}`;
+      $("#workerDestinationList").innerHTML = `
+        <button type="button" class="worker-destination-option" data-action="move-regular-worker" data-destination="unassigned">
+          <strong>คนงานทั้งหมดเท่านั้น</strong>
+          <span>ยังไม่สังกัดอาคาร</span>
+        </button>
+        ${(state.externalWorkerBuildings || []).map((building) => `
+          <button type="button" class="worker-destination-option" data-action="move-regular-worker" data-destination="building" data-building-id="${esc(building.id)}">
+            <strong>${esc(externalBuildingLabel(building.name))}</strong>
+            <span>${money((building.workers || []).length, 0)} คนงาน</span>
+          </button>
+        `).join("")}
+      `;
+    }
+
+    function openWorkerDestinationDialog(workerId) {
+      const record = workerDirectoryRecord(workerId);
+      if (!record || record.type !== "regular") return showToast("เลือกได้เฉพาะคนงานประจำ");
+      workerMoveDraftId = workerId;
+      renderWorkerDestinationDialog();
+      const dialog = $("#workerDestinationDialog");
+      if (dialog && !dialog.open) dialog.showModal();
+    }
+
+    function closeWorkerDestinationDialog() {
+      workerMoveDraftId = "";
+      const dialog = $("#workerDestinationDialog");
+      if (dialog?.open) dialog.close();
+    }
+
+    function moveRegularWorker(destination, buildingId = "") {
+      const record = workerDirectoryRecord(workerMoveDraftId);
+      if (!record || record.type !== "regular") return closeWorkerDestinationDialog();
+      const targetBuilding = destination === "building"
+        ? (state.externalWorkerBuildings || []).find((building) => building.id === buildingId)
+        : null;
+      if (destination === "building" && !targetBuilding) return showToast("ไม่พบอาคารปลายทาง");
+      const worker = removeWorkerFromDirectoryContainers(workerMoveDraftId);
+      if (targetBuilding) targetBuilding.workers.push(worker);
+      else state.unassignedWorkers.push(worker);
+      const destinationLabel = targetBuilding ? externalBuildingLabel(targetBuilding.name) : "คนงานทั้งหมด";
+      closeWorkerDestinationDialog();
+      saveState();
+      renderWorkers();
+      showToast(`ย้าย ${worker.code} ไป${destinationLabel}แล้ว`);
     }
 
     function addExternalBuilding() {
@@ -15920,15 +16192,12 @@
       const name = externalNewValue(buildingId, "name");
       const wage = n(externalNewValue(buildingId, "dailyWage"));
       if (!code || !name) return showToast("กรอกรหัสและชื่อคนงานก่อน");
-      const duplicate = externalWorkerRecords().some(({ worker }) => worker.code.toLowerCase() === code.toLowerCase());
-      if (duplicate || state.workers.some((worker) => worker.code.toLowerCase() === code.toLowerCase())) {
-        return showToast("รหัสพนักงานนี้ถูกใช้แล้ว");
-      }
+      if (workerByCode(code)) return showToast("รหัสพนักงานนี้ถูกใช้แล้ว");
       building.workers.push({ id: uid("ew"), code, name, dailyWage: wage });
       state.ui.externalWorkerAddingBuildingId = "";
       saveState();
       renderWorkers();
-      showToast("เพิ่มคนงานหลังอื่นแล้ว");
+      showToast("เพิ่มคนงานในอาคารแล้ว");
     }
 
     function deleteExternalWorker(buildingId, workerId) {
@@ -16233,10 +16502,11 @@
       let added = 0;
       let updated = 0;
       byCode.forEach((row) => {
-        const existing = state.workers.find((worker) => String(worker.code).trim() === row.code);
-        if (existing) {
-          existing.name = row.name;
-          existing.dailyWage = row.dailyWage;
+        const existingRecord = workerByCode(row.code);
+        if (existingRecord) {
+          existingRecord.worker.name = row.name;
+          existingRecord.worker.dailyWage = row.dailyWage;
+          if (existingRecord.type !== "regular") promoteWorkerToRegular(existingRecord.worker.id, { skipSave: true, skipRender: true, silent: true });
           updated++;
         } else {
           state.workers.push({ id: uid("w"), code: row.code, name: row.name, dailyWage: row.dailyWage });
